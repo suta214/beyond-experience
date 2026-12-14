@@ -1,0 +1,17 @@
+{
+  "$comment": "Shared by blender/create_banking_city.py and the web app. Positions are three.js coordinates (Y-up, metres of a stylised architectural-model scale). ATM kiosks are drawn oversized for legibility.",
+  "pitch": 12,
+  "blockSize": 9,
+  "roadWidth": 3,
+  "hub": { "x": 0, "z": 0, "beaconHeight": 4.6 },
+  "atms": [
+    { "id": "DEMO-ATM-01", "x": -12, "z": -8.1, "rot": 0 },
+    { "id": "DEMO-ATM-02", "x": 2.2, "z": -8.1, "rot": 0 },
+    { "id": "DEMO-ATM-03", "x": 12, "z": -8.1, "rot": 0 },
+    { "id": "DEMO-ATM-04", "x": -8.1, "z": 2.5, "rot": 90 },
+    { "id": "DEMO-ATM-05", "x": 8.1, "z": -2.5, "rot": -90 },
+    { "id": "DEMO-ATM-06", "x": -12, "z": 8.1, "rot": 180 },
+    { "id": "DEMO-ATM-07", "x": -2.2, "z": 8.1, "rot": 180 },
+    { "id": "DEMO-ATM-08", "x": 12, "z": 8.1, "rot": 180 }
+  ]
+}

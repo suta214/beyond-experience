@@ -15,6 +15,21 @@ interface Props extends GroupProps {
   onReady?: (h: ATMHandle) => void
 }
 
+/**
+ * Per-instance copy of a glTF material. Clearcoat materials (MeshPhysicalMaterial)
+ * cost far more per pixel; on the large fascia and cabinet surfaces the visual
+ * gain is small, so they become standard PBR materials with a slightly lower
+ * roughness to keep the lacquered look.
+ */
+function toStandard(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const phys = src as THREE.MeshPhysicalMaterial
+  if (!phys.isMeshPhysicalMaterial) return src.clone()
+  const m = new THREE.MeshStandardMaterial()
+  THREE.MeshStandardMaterial.prototype.copy.call(m, src)
+  m.roughness = Math.max(0.04, src.roughness - phys.clearcoat * 0.08)
+  return m
+}
+
 /** Clone a source scene with per-instance materials and build the part handle. */
 function prepare(source: THREE.Object3D) {
   const root = source.clone(true)
@@ -28,7 +43,7 @@ function prepare(source: THREE.Object3D) {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
     const src = mesh.material as THREE.MeshStandardMaterial
-    const m = src.clone()
+    const m = toStandard(src)
     if (m.name === 'BX_Screen') {
       m.map = screenTex.tex
       m.emissiveMap = screenTex.tex

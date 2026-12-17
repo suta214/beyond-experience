@@ -165,7 +165,7 @@ export function ProductExperience() {
         </div>
 
         {part && (
-          <div role="dialog" aria-modal="false" aria-labelledby="part-title" className="glass-panel absolute top-24 right-4 z-10 w-[min(22rem,calc(100%-2rem))] rounded-3xl p-6 sm:right-8 lg:top-auto lg:bottom-10">
+          <div role="dialog" aria-modal="false" aria-labelledby="part-title" data-lenis-prevent className="glass-panel bg-white/95 absolute top-24 right-4 z-10 max-h-[calc(100svh-8rem)] w-[min(25rem,calc(100%-2rem))] overflow-y-auto rounded-3xl p-6 sm:right-8 lg:top-auto lg:bottom-10">
             <div className="flex items-start justify-between gap-4">
               <h3 id="part-title" className="font-display text-xl font-medium text-navy">{t.story.parts[part].name}</h3>
               <button type="button" onClick={() => setPart(null)} aria-label={t.story.close} className="grid size-8 place-items-center rounded-full bg-navy/5 text-navy hover:bg-navy/10 cursor-pointer">
@@ -173,6 +173,20 @@ export function ProductExperience() {
               </button>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">{t.story.parts[part].body}</p>
+            <p className="mt-5 text-[0.68rem] font-semibold tracking-[0.14em] text-copper-ink uppercase">{t.story.specsTitle}</p>
+            <dl className="mt-2 divide-y divide-line/80 text-sm">
+              {t.story.parts[part].specs.map((s) => (
+                <div key={s.k} className="grid grid-cols-[7.5rem_1fr] gap-3 py-2">
+                  <dt className="text-xs text-ink-soft">{s.k}</dt>
+                  <dd className="text-navy">{s.v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-4 rounded-2xl bg-navy/[0.04] p-3">
+              <p className="text-[0.68rem] font-semibold tracking-[0.14em] text-ink-soft uppercase">{t.story.watchTitle}</p>
+              <p className="mt-1 text-sm text-navy">{t.story.parts[part].watch}</p>
+            </div>
+            <p className="mt-3 text-[0.68rem] leading-snug text-ink-soft/80">{t.story.specsNote}</p>
           </div>
         )}
 

@@ -149,6 +149,23 @@ def brand_materials():
         "light_grey": material("BX_LightGrey", P.LIGHT_GREY, 0.0, 0.6),
         "led": material("BX_StatusLED", P.LIGHT_COPPER, 0.0, 0.3,
                         emission=P.LIGHT_COPPER, emission_strength=8.0),
+        # --- realistic terminal finishes (retail ATM look)
+        "silver": material("BX_SilverFascia", "#C5C8CE", 0.88, 0.27, coat=0.35, coat_roughness=0.12),
+        "graphite": material("BX_GraphitePaint", "#55585F", 0.45, 0.5, coat=0.15),
+        "cabinet": material("BX_CabinetGraphite", "#43464C", 0.4, 0.55),
+        "gloss_black": material("BX_BlackGloss", "#0D0D11", 0.0, 0.1, coat=1.0, coat_roughness=0.03),
+        "rubber": material("BX_Rubber", "#141418", 0.0, 0.85),
+        "key_steel": material("BX_KeySteel", "#D2D4D9", 1.0, 0.22),
+        "legend": material("BX_KeyLegend", "#15151A", 0.0, 0.55),
+        "key_red": material("BX_KeyCancel", "#B8433B", 0.1, 0.35, coat=0.6),
+        "key_amber": material("BX_KeyClear", "#D7A12A", 0.1, 0.35, coat=0.6),
+        "key_green": material("BX_KeyEnter", "#3F8F6B", 0.1, 0.35, coat=0.6),
+        "white_light": material("BX_TopperLight", "#FFFFFF", 0.0, 0.3,
+                                emission="#FFFFFF", emission_strength=6.0),
+        "label": material("BX_LabelPrint", "#E9EAEE", 0.0, 0.5),
+        "reader_glow": material("BX_ReaderGlow", "#F2C089", 0.0, 0.3,
+                                emission="#F2B979", emission_strength=7.0),
+        "smoked": material("BX_SmokedPolycarbonate", "#1C1C24", 0.0, 0.08, coat=1.0, coat_roughness=0.02),
     }
 
 
@@ -267,6 +284,97 @@ def curved_panel(name, radius, angle_deg, height, segments=24, location=(0, 0, 0
     obj = bpy.data.objects.new(name, me)
     link(obj, collection)
     obj.location = location
+    return obj
+
+
+def chaikin(points, iterations=2):
+    """Corner-cutting smoothing of an open polyline (end points kept)."""
+    pts = [tuple(p) for p in points]
+    for _ in range(iterations):
+        out = [pts[0]]
+        for a, b in zip(pts[:-1], pts[1:]):
+            out.append(tuple(a[i] * 0.75 + b[i] * 0.25 for i in range(2)))
+            out.append(tuple(a[i] * 0.25 + b[i] * 0.75 for i in range(2)))
+        out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def offset_polyline(points, distance):
+    """Offset an open (y, z) polyline along its left-hand normal (towards +y for a
+    top-to-bottom front profile)."""
+    out = []
+    n = len(points)
+    for i, (y, z) in enumerate(points):
+        a = points[max(0, i - 1)]
+        b = points[min(n - 1, i + 1)]
+        ty, tz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(ty, tz) or 1.0
+        ty, tz = ty / ln, tz / ln
+        # tangent points down the profile; rotate so the normal points backwards (+y)
+        ny, nz = -tz, ty
+        out.append((y + ny * distance, z + nz * distance))
+    return out
+
+
+def profile_extrude(name, outer, thickness, width, mat=None, bevel=0.01, segments=3,
+                    smooth_angle=32.0, collection=None):
+    """Shell panel: a (y, z) profile (top to bottom, front surface) thickened
+    backwards and extruded along X over `width`, with rounded side edges."""
+    inner = offset_polyline(outer, thickness)
+    poly = list(outer) + list(reversed(inner))
+    bm = bmesh.new()
+    bm.loops.layers.uv.new("UVMap")
+    x0 = -width / 2.0
+    verts = [bm.verts.new((x0, y, z)) for (y, z) in poly]
+    face = bm.faces.new(verts)
+    res = bmesh.ops.extrude_face_region(bm, geom=[face])
+    moved = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=Vector((width, 0, 0)), verts=moved)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if bevel > 0:
+        # round only the edges where a side cap meets the shell surfaces
+        caps = [f for f in bm.faces if abs(f.normal.x) > 0.9]
+        edges = {e for f in caps for e in f.edges}
+        bmesh.ops.bevel(bm, geom=list(edges), offset=bevel, segments=segments, profile=0.5,
+                        affect="EDGES", clamp_overlap=True)
+    # simple planar UVs: u along X, v along height
+    uv = bm.loops.layers.uv.active
+    for f in bm.faces:
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv].uv = (co.x / width + 0.5, co.z)
+    return _finish(name, bm, mat, smooth_angle=smooth_angle, collection=collection)
+
+
+def text_mesh(name, body, size, mat=None, extrude=0.001, location=(0, 0, 0),
+              rotation=(math.radians(90), 0, 0), align="CENTER", bold=False, collection=None):
+    """Real 3D lettering (Blender's built-in font) converted to a mesh.
+    Default rotation stands the text up facing -Y (the front)."""
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = body
+    cu.size = size
+    cu.extrude = extrude
+    cu.resolution_u = 3
+    cu.align_x = align
+    cu.align_y = "CENTER"
+    if bold and "Bfont" in bpy.data.fonts:
+        cu.font_bold = bpy.data.fonts["Bfont"]
+    tmp = bpy.data.objects.new(name + "_curve", cu)
+    link(tmp, collection)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    bpy.data.objects.remove(tmp, do_unlink=True)
+    bpy.data.curves.remove(cu)
+    me.materials.clear()
+    if mat is not None:
+        me.materials.append(mat)
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    obj = bpy.data.objects.new(name, me)
+    link(obj, collection)
+    obj.location = location
+    obj.rotation_euler = rotation
     return obj
 
 
